@@ -69,28 +69,41 @@ export default async function Home() {
     `https://api.openweathermap.org/data/2.5/forecast?lat=57&lon=-2.15&appid=${process.env.API_KEY}&units=metric`
   );
   const weatherForecast: WeatherForecast = await response.json();
-  const today = new Date();
-  const dailyWeatherForecast: Record<number, WeatherForecastEntry> = {};
+  const dailyWeatherForecast: Record<number, WeatherForecastEntry[]> = {};
   for (const weatherForecastEntry of weatherForecast.list) {
     const date = new Date(weatherForecastEntry.dt * 1000);
-    if (
-      date.getUTCFullYear() === today.getUTCFullYear() &&
-      date.getUTCMonth() === today.getUTCMonth() &&
-      date.getUTCDate() === today.getUTCDate()
-    ) {
-      continue;
+    const timestamp = date.setUTCHours(0, 0, 0, 0);
+    if (dailyWeatherForecast[timestamp] === undefined) {
+      dailyWeatherForecast[timestamp] = [];
     }
-    if (date.getUTCHours() === 12) {
-      dailyWeatherForecast[date.getTime()] = weatherForecastEntry;
-    }
+    dailyWeatherForecast[timestamp].push(weatherForecastEntry);
   }
   return (
     <div className="flex flex-col gap-4 bg-gray-100 text-gray-900">
       <NavigationBar />
       <div className="flex flex-col gap-4 px-52">
-        <h2 className="text-2xl">
-          {weatherForecast.city.name}, {weatherForecast.city.country}
-        </h2>
+        {Object.keys(dailyWeatherForecast).map((timestamp, index) => {
+          const date = new Date(timestamp);
+          return <div></div>;
+        })}
+        <div className="flex w-fit shadow-sm bg-white">
+          <div className="flex flex-col justify-between p-3">
+            <p className="font-semibold">
+              {new Intl.DateTimeFormat("en-GB", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              }).format(new Date(weatherForecast.list[0].dt * 1000))}
+            </p>
+            <p className="text-4xl text-center">
+              {weatherForecast.list[0].main.temp.toFixed()}°C
+            </p>
+          </div>
+          <WeatherIcon
+            icon={weatherForecast.list[0].weather[0].icon}
+            alt={weatherForecast.list[0].weather[0].description}
+          />
+        </div>
         <div className="flex p-4 gap-4 rounded-xl shadow-sm bg-white">
           <Temperature
             outdoorTemperature={weatherForecast.list[0].main.temp}
@@ -137,7 +150,7 @@ export default async function Home() {
             />
           </div>
         </div>
-        {Object.values(dailyWeatherForecast).map(
+        {/* {Object.values(dailyWeatherForecast).map(
           (weatherForecastEntry, index) => (
             <div key={index}>
               <p>
@@ -171,7 +184,7 @@ export default async function Home() {
               </div>
             </div>
           )
-        )}
+        )} */}
       </div>
     </div>
   );
