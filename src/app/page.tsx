@@ -1,7 +1,14 @@
+"use client";
+
+import axios from "axios";
 import NavigationBar from "./components/NavigationBar";
 import WeatherForecastView from "./components/WeatherForecastView";
 import WeatherIcon from "./components/WeatherIcon";
 import WeatherParameters from "./components/WeatherParameters";
+import { useLocation } from "./providers/LocationProvider";
+import { useEffect, useState } from "react";
+import { IoHeartOutline, IoHeartSharp } from "react-icons/io5";
+import axiosInstance from "./http";
 
 export type WeatherForecastEntry = {
   dt: number;
@@ -64,15 +71,86 @@ export type WeatherForecast = {
   };
 };
 
-export default async function Home() {
-  const response = await fetch(
-    `https://api.openweathermap.org/data/2.5/forecast?lat=57&lon=-2.15&appid=${process.env.API_KEY}&units=metric`
-  );
-  const weatherForecast: WeatherForecast = await response.json();
+export default function Home() {
+  const { location } = useLocation();
+
+  const [weatherForecast, setWeatherForecast] =
+    useState<WeatherForecast | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isFavourite, setIsFavourite] = useState(false);
+  const [favLoading, setFavLoading] = useState(false);
+
+  useEffect(() => {
+    async function loadFavoriteStatus() {
+      try {
+        const response = await axiosInstance.get("/users/me");
+        const favourites: string[] = response.data.favouriteCities ?? [];
+        setIsFavourite(favourites.includes(location));
+      } catch {
+        setIsFavourite(false);
+      }
+    }
+
+    loadFavoriteStatus();
+  }, [location]);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        setLoading(true);
+        const response = await axios.get(
+          `${process.env.NEXT_PUBLIC_BASE_URL}/weather/forecast?q=${location}`,
+        );
+        setWeatherForecast(response.data);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    load();
+  }, [location]);
+
+  const toggleFavourite = async () => {
+    try {
+      setFavLoading(true);
+      if (isFavourite) {
+        await axiosInstance.delete("/users/me/favourites", {
+          data: { city: location },
+        });
+        setIsFavourite(false);
+      } else {
+        await axiosInstance.post("/users/me/favourites", { city: location });
+        setIsFavourite(true);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setFavLoading(false);
+    }
+  };
+
+  if (loading) return <div>Loading...</div>;
+  if (!weatherForecast) return <div>No data</div>;
+
   return (
-    <div className="flex flex-col gap-4 bg-gray-100 text-gray-900">
+    <div className="min-h-screen flex flex-col gap-4 bg-gray-100 text-gray-900">
       <NavigationBar />
       <div className="flex flex-col gap-4 px-52">
+        <div className="flex gap-2 items-center">
+          <button
+            onClick={toggleFavourite}
+            disabled={favLoading}
+            className="disabled:opacity-50"
+            title={isFavourite ? "Remove from favourites" : "Add to favourites"}
+          >
+            {isFavourite ? (
+              <IoHeartSharp className="text-2xl text-red-500" />
+            ) : (
+              <IoHeartOutline className="text-2xl" />
+            )}
+          </button>
+          <h1 className="text-2xl">{location}</h1>
+        </div>
         <WeatherForecastView weatherForecast={weatherForecast} />
         <div className="flex gap-4">
           <div className="flex flex-col items-center p-4 rounded-xl shadow-sm bg-white">
